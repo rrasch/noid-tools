@@ -217,7 +217,7 @@ def fetch_existing_noids_from_db(db_handle, max_results=10):
 # =============================================================================
 
 
-def recreate_env(dbname, envdir, dry_run=False):
+def recreate_env(dbname, envdir, dry_run=False, max_noids=10):
     cwd_before = os.getcwd()
     os.chdir(BASE_DIR)
 
@@ -261,10 +261,11 @@ def recreate_env(dbname, envdir, dry_run=False):
     db_handle = db.DB(env)
     db_handle.open("noid.bdb", None, db.DB_BTREE, db.DB_RDONLY)
 
-    # Fetch existing NOIDs (limit = 10 by default)
-    noids = fetch_existing_noids_from_db(db_handle, max_results=10)
+    # Fetch existing NOIDs (limit = max_noids)
+    noids = fetch_existing_noids_from_db(db_handle, max_results=max_noids)
     logger.info(
-        f"Found {len(noids)} previously minted NOIDs (showing up to 10)."
+        f"Found {len(noids)} previously minted NOIDs "
+        f"(showing up to {max_noids})."
     )
 
     if logger.isEnabledFor(logging.DEBUG):
@@ -302,7 +303,7 @@ def health_check(dbfile, dry_run=False):
 # =============================================================================
 
 
-def process_single_db(dbname, dry_run):
+def process_single_db(dbname, dry_run, max_noids):
     logger.info(f"{Color.BOLD}=== Processing DB: {dbname} ==={Color.RESET}")
 
     envdir = os.path.join(BASE_DIR, dbname, "NOID")
@@ -338,7 +339,7 @@ def process_single_db(dbname, dry_run):
     delete_env_files(envdir, dry_run)
 
     logger.info("Recreating environment...")
-    recreate_env(dbname, envdir, dry_run)
+    recreate_env(dbname, envdir, dry_run, max_noids)
 
     if not dry_run:
         logger.info("Performing health check...")
@@ -376,6 +377,13 @@ def main():
     )
 
     parser.add_argument(
+        "--max-noids",
+        type=int,
+        default=10,
+        help="Maximum number of NOIDs to display (default: 10)",
+    )
+
+    parser.add_argument(
         "--restart-apache",
         action="store_true",
         help="Restart Apache httpd service when done",
@@ -385,7 +393,7 @@ def main():
     setup_logging(args.quiet, args.debug, args.color)
 
     for dbname in args.dbnames:
-        process_single_db(dbname, args.dry_run)
+        process_single_db(dbname, args.dry_run, args.max_noids)
 
     logger.info("All requested DBs processed.")
 
